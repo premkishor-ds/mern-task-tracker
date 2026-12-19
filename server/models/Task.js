@@ -25,6 +25,17 @@ const taskSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    description: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    subtasks: [
+      {
+        title: { type: String, required: true, trim: true },
+        done: { type: Boolean, default: false },
+      },
+    ],
   },
   { timestamps: true }
 );
