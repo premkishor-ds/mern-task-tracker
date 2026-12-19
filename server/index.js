@@ -17,9 +17,19 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/api/tasks', async (_req, res) => {
+app.get('/api/tasks', async (req, res) => {
   try {
-    const tasks = await Task.find().sort({ createdAt: -1 });
+    const filter = {};
+    if (req.query.priority && ['low', 'medium', 'high'].includes(req.query.priority)) {
+      filter.priority = req.query.priority;
+    }
+    if (req.query.completed === 'true' || req.query.completed === 'false') {
+      filter.completed = req.query.completed === 'true';
+    }
+    if (req.query.search) {
+      filter.title = { $regex: req.query.search, $options: 'i' };
+    }
+    const tasks = await Task.find(filter).sort({ createdAt: -1 });
     res.json(tasks);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -28,7 +38,12 @@ app.get('/api/tasks', async (_req, res) => {
 
 app.post('/api/tasks', async (req, res) => {
   try {
-    const task = await Task.create({ title: req.body.title });
+    const task = await Task.create({
+      title: req.body.title,
+      priority: req.body.priority,
+      category: req.body.category,
+      dueDate: req.body.dueDate || null,
+    });
     res.status(201).json(task);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -37,11 +52,14 @@ app.post('/api/tasks', async (req, res) => {
 
 app.patch('/api/tasks/:id', async (req, res) => {
   try {
-    const task = await Task.findByIdAndUpdate(
-      req.params.id,
-      { completed: req.body.completed },
-      { new: true }
-    );
+    const updates = {};
+    for (const key of ['title', 'completed', 'priority', 'category', 'dueDate']) {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+    const task = await Task.findByIdAndUpdate(req.params.id, updates, {
+      new: true,
+      runValidators: true,
+    });
     if (!task) return res.status(404).json({ error: 'Task not found' });
     res.json(task);
   } catch (err) {
